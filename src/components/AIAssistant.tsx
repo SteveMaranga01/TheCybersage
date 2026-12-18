@@ -5,6 +5,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, Sparkles, ArrowUpRight } from 'lucide-react';
 import { ThinkingOrb } from 'thinking-orbs';
 import { useReducedMotion } from '@/lib/useReducedMotion';
+import { sfx } from '@/lib/sound';
+import { ArchDiagramView } from '@/components/ui/ArchDiagram';
+import type { ArchDiagram } from '@/content/architecture';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -13,7 +16,7 @@ interface Suggestion { label: string; query: string; }
 /* Pool of client-intent prompts — a fresh set of 4 is shuffled in over time */
 const SUGGESTION_POOL: Suggestion[] = [
   { label: 'Available right now?',     query: 'Is Carrington available to start a new project right now?' },
-  { label: 'How do you engage?',       query: 'How does Carrington structure engagements — contract, rates, and timelines?' },
+  { label: 'How do you engage?',       query: 'How does Carrington structure engagements, including contract, rates, and timelines?' },
   { label: 'Work in my timezone?',     query: 'Can he work remotely across my timezone, and how does he communicate?' },
   { label: 'Built something like X?',  query: 'Has he built something similar to what I need? What are his most relevant projects?' },
   { label: 'AI & computer vision?',    query: 'Has Carrington built AI, computer vision, or embedded systems?' },
@@ -40,9 +43,118 @@ function freshSuggestions(prev: Suggestion[]): Suggestion[] {
   return picked.length === 4 ? picked : shuffle(SUGGESTION_POOL).slice(0, 4);
 }
 
+interface Sketch {
+  title: string;
+  summary: string;
+  diagram: ArchDiagram;
+  stack: string[];
+  phases: { name: string; detail: string }[];
+}
+
 interface Message {
   role: 'user' | 'assistant';
   content: string;
+  /** Set on an "Architect your idea" reply; content then holds a plain summary for the chat history. */
+  sketch?: Sketch;
+}
+
+type Mode = 'chat' | 'architect';
+
+const MONO: React.CSSProperties = {
+  fontFamily: 'var(--font-mono), ui-monospace, monospace',
+  fontSize: '0.75rem',
+  fontWeight: 600,
+  letterSpacing: '0.12em',
+  textTransform: 'uppercase',
+};
+
+/** A first-pass system sketch: the drawing, three decisions, the stack and the build order, then a way to talk about it. */
+function SketchCard({ sketch }: { sketch: Sketch }) {
+  const [run, setRun] = useState(false);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const t = setTimeout(() => setRun(true), 120);
+    return () => clearTimeout(t);
+  }, []);
+  const rule = '1px solid rgba(255,255,255,0.1)';
+  return (
+    <div style={{ border: '1px solid rgba(255,255,255,0.14)', background: '#0a0a0a' }}>
+      <div style={{ ...MONO, display: 'flex', justifyContent: 'space-between', gap: '0.75rem', padding: '0.5rem 0.75rem', borderBottom: rule, color: 'rgba(255,255,255,0.5)' }}>
+        <span>SKETCH / FIRST PASS</span>
+        <span>NOT A QUOTE</span>
+      </div>
+      <div style={{ padding: '0.85rem 0.85rem 0.25rem' }}>
+        <p style={{ fontFamily: 'Satoshi, system-ui, sans-serif', fontWeight: 800, fontSize: '1.05rem', color: '#fff', margin: 0 }}>{sketch.title}</p>
+        <p style={{ fontFamily: 'Satoshi, system-ui, sans-serif', fontSize: '0.82rem', lineHeight: 1.6, color: 'rgba(255,255,255,0.68)', margin: '0.35rem 0 0' }}>{sketch.summary}</p>
+      </div>
+      <div
+        style={{
+          padding: '0.5rem',
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)',
+          backgroundSize: '20px 20px',
+        }}
+      >
+        <ArchDiagramView diagram={sketch.diagram} run={run} animate={!reduced} label={`System sketch: ${sketch.title}`} />
+      </div>
+      {sketch.diagram.notes.length > 0 && (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: rule }}>
+          {sketch.diagram.notes.map((n, i) => (
+            <li key={n} style={{ padding: '0.55rem 0.85rem', borderTop: i ? rule : undefined, fontFamily: 'Satoshi, system-ui, sans-serif', fontSize: '0.8rem', lineHeight: 1.45, color: 'rgba(255,255,255,0.72)' }}>
+              <span style={{ ...MONO, display: 'block', color: 'rgba(255,255,255,0.4)', marginBottom: '0.15rem' }}>DECISION {i + 1}</span>
+              {n}
+            </li>
+          ))}
+        </ul>
+      )}
+      {sketch.stack.length > 0 && (
+        <div style={{ borderTop: rule, padding: '0.6rem 0.85rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+          {sketch.stack.map((t) => (
+            <span key={t} style={{ ...MONO, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.75)', border: '1px solid rgba(255,255,255,0.16)', padding: '0.2rem 0.45rem' }}>{t}</span>
+          ))}
+        </div>
+      )}
+      {sketch.phases.length > 0 && (
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: rule }}>
+          {sketch.phases.map((ph, i) => (
+            <li key={ph.name + i} style={{ display: 'grid', gridTemplateColumns: '2rem 1fr', padding: '0.5rem 0.85rem', borderTop: i ? rule : undefined }}>
+              <span style={{ ...MONO, color: 'rgba(255,255,255,0.4)' }}>{String(i + 1).padStart(2, '0')}</span>
+              <span style={{ fontFamily: 'Satoshi, system-ui, sans-serif', fontSize: '0.8rem', lineHeight: 1.45, color: 'rgba(255,255,255,0.72)' }}>
+                <strong style={{ color: '#fff', fontWeight: 700 }}>{ph.name}.</strong> {ph.detail}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <button
+        type="button"
+        data-sound="primary"
+        onClick={() => window.dispatchEvent(new CustomEvent('open-contact-modal', { detail: 'call' }))}
+        style={{ ...MONO, width: '100%', minHeight: 44, background: '#fff', color: '#0a0a0a', border: 0, cursor: 'pointer' }}
+      >
+        Book a call about this
+      </button>
+    </div>
+  );
+}
+
+/* Sound for one streamed reply: a single "receive" when the first chunk lands,
+   then a key tick throttled to ~45 ms for the first 60 chunks only, so long
+   answers never become a typewriter. Call the returned fn once per chunk. */
+function createReplySound() {
+  let chunks = 0;
+  let lastTick = 0;
+  return () => {
+    chunks += 1;
+    const now = performance.now();
+    if (chunks === 1) {
+      sfx.play('receive');
+      lastTick = now;
+    } else if (chunks <= 60 && now - lastTick >= 45) {
+      lastTick = now;
+      sfx.play('key');
+    }
+  };
 }
 
 function MessageContent({ content }: { content: string }) {
@@ -127,10 +239,10 @@ function MessageOrb() {
       <span
         style={{
           fontFamily: 'Satoshi, system-ui, sans-serif',
-          fontSize: '0.6rem',
+          fontSize: '0.75rem',
           letterSpacing: '0.14em',
           textTransform: 'uppercase',
-          color: 'rgba(255,255,255,0.2)',
+          color: 'rgba(255,255,255,0.56)',
         }}
       >
         thinking
@@ -175,6 +287,7 @@ export function AIAssistant() {
   const [streaming, setStreaming] = useState(false);
   const [showSugg, setShowSugg]   = useState(true);
   const [suggestions, setSuggestions] = useState<Suggestion[]>(() => SUGGESTION_POOL.slice(0, 4));
+  const [mode, setMode]           = useState<Mode>('chat');
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef  = useRef<HTMLInputElement>(null);
   const abortRef  = useRef<AbortController | null>(null);
@@ -183,14 +296,71 @@ export function AIAssistant() {
 
   useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 350);
-  }, [open]);
+  }, [open, mode]);
+
+  /* Other UI (the command palette) can open the assistant, optionally straight into sketch mode. */
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<{ mode?: Mode } | undefined>).detail;
+      if (detail?.mode === 'architect') setMode('architect');
+      setOpen(true);
+      sfx.play('open');
+    };
+    window.addEventListener('open-ai-assistant', onOpen);
+    return () => window.removeEventListener('open-ai-assistant', onOpen);
+  }, []);
+
+  const switchMode = (next: Mode) => {
+    if (next === mode) return;
+    setMode(next);
+    sfx.play('swap');
+  };
+
+  /* One sketch request. The reply keeps a plain-text summary as its content so later chat turns still have context. */
+  const sketch = async (idea: string, history: Message[]) => {
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setMessages([...history, { role: 'assistant', content: '' }]);
+    sfx.play('pencil');
+    try {
+      const res = await fetch('/api/architect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idea }),
+        signal: abort.signal,
+      });
+      const data = (await res.json().catch(() => null)) as (Sketch & { error?: string }) | null;
+      if (!res.ok || !data || data.error || !data.diagram) {
+        sfx.play('error');
+        const msg = data?.error ?? 'I could not sketch that one. Try describing it in a sentence.';
+        setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: msg }]);
+        return;
+      }
+      sfx.play('develop');
+      setMessages((prev) => [
+        ...prev.slice(0, -1),
+        { role: 'assistant', content: `Here is a first-pass sketch: ${data.title}. ${data.summary}`, sketch: data },
+      ]);
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        sfx.play('error');
+        setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: 'Something went wrong on my end. Please try again.' }]);
+      } else {
+        setMessages((prev) => prev.slice(0, -1));
+      }
+    }
+  };
 
   /* Shuffle a fresh set of suggestions on open, then rotate every 5s while idle */
   useEffect(() => {
     if (!open || messages.length > 0 || !showSugg) return;
-    setSuggestions((prev) => freshSuggestions(prev));
-    const id = setInterval(() => setSuggestions((prev) => freshSuggestions(prev)), 5000);
-    return () => clearInterval(id);
+    const shuffle = () => setSuggestions((prev) => freshSuggestions(prev));
+    const first = setTimeout(shuffle, 0);
+    const id = setInterval(shuffle, 5000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [open, messages.length, showSugg]);
 
   useEffect(() => {
@@ -198,6 +368,7 @@ export function AIAssistant() {
   }, [messages, streaming]);
 
   const close = () => {
+    sfx.play('close');
     setOpen(false);
     abortRef.current?.abort();
   };
@@ -212,6 +383,17 @@ export function AIAssistant() {
     const next: Message[] = [...messages, { role: 'user', content: trimmed }];
     setMessages(next);
     setStreaming(true);
+    sfx.play('send');
+
+    if (mode === 'architect') {
+      try {
+        await sketch(trimmed, next);
+      } finally {
+        setStreaming(false);
+        abortRef.current = null;
+      }
+      return;
+    }
 
     const abort = new AbortController();
     abortRef.current = abort;
@@ -220,7 +402,7 @@ export function AIAssistant() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next.map(({ role, content }) => ({ role, content })) }),
         signal: abort.signal,
       });
 
@@ -229,6 +411,7 @@ export function AIAssistant() {
       const reader  = res.body.getReader();
       const decoder = new TextDecoder();
       let reply = '';
+      const replySound = createReplySound();
 
       setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
 
@@ -236,14 +419,17 @@ export function AIAssistant() {
         const { done, value } = await reader.read();
         if (done) break;
         reply += decoder.decode(value, { stream: true });
+        const content = reply;
+        if (content !== '') replySound();
         setMessages((prev) => {
           const updated = [...prev];
-          updated[updated.length - 1] = { role: 'assistant', content: reply };
+          updated[updated.length - 1] = { role: 'assistant', content };
           return updated;
         });
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
+        sfx.play('error');
         setMessages((prev) => [
           ...prev,
           { role: 'assistant', content: "Something went wrong on my end. Please try again." },
@@ -268,18 +454,21 @@ export function AIAssistant() {
         }}
         onPointerEnter={(e) => e.currentTarget.style.setProperty('--mh', '1')}
         onPointerLeave={(e) => e.currentTarget.style.setProperty('--mh', '0')}
-        className="fixed bottom-8 left-8 z-50 flex items-center text-white"
+        className="fixed bottom-6 left-6 z-50 flex items-center justify-center text-white"
         style={{
           background: '#0a0a0a',
-          border: '1px solid rgba(255,255,255,0.12)',
-          padding: '0.7rem 1.1rem',
+          border: '1px solid rgba(255,255,255,0.18)',
+          height: 48,
+          paddingLeft: 14,
+          paddingRight: 18,
         }}
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 4.5, duration: 0.6, ease: EASE }}
         whileHover={{ borderColor: 'rgba(255,255,255,0.28)' }}
         whileTap={{ scale: 0.96 }}
-        aria-label="Open AI Assistant"
+        aria-label="Ask AI about my work"
+        aria-expanded={open}
       >
         {/* Liquid-metal edge + cursor-following sheen — decorative, inert to
             pointer/AT. Skipped under reduced-motion; the static 1px border
@@ -292,35 +481,12 @@ export function AIAssistant() {
         )}
         <span aria-hidden className="metal-highlight" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
 
-        <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          {/* Pulse dot */}
-          <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 6, height: 6 }}>
-            <motion.span
-              style={{
-                position: 'absolute',
-                width: '100%',
-                height: '100%',
-                borderRadius: '50%',
-                background: 'rgba(255,255,255,0.25)',
-              }}
-              animate={{ scale: [1, 2.2, 1], opacity: [0.6, 0, 0.6] }}
-              transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-            />
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(255,255,255,0.7)', display: 'block' }} />
+        <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          {/* The same animated orb as the chat header, small, in place of the old icon. */}
+          <span aria-hidden style={{ width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <ThinkingOrb state="solving" size={20} />
           </span>
-
-          <Sparkles size={11} style={{ color: 'rgba(255,255,255,0.45)' }} />
-
-          <span
-            style={{
-              fontFamily: 'Satoshi, system-ui, sans-serif',
-              fontSize: '0.6rem',
-              letterSpacing: '0.2em',
-              textTransform: 'uppercase',
-              fontWeight: 500,
-              color: 'rgba(255,255,255,0.65)',
-            }}
-          >
+          <span className="t-mono" style={{ color: 'rgba(255,255,255,0.9)', letterSpacing: '0.14em', textTransform: 'uppercase', fontSize: '0.8rem', fontWeight: 600 }}>
             Ask AI
           </span>
         </span>
@@ -417,7 +583,7 @@ export function AIAssistant() {
                       <p
                         style={{
                           fontFamily: 'Satoshi, system-ui, sans-serif',
-                          fontSize: '0.65rem',
+                          fontSize: '0.75rem',
                           fontWeight: 700,
                           letterSpacing: '0.18em',
                           textTransform: 'uppercase',
@@ -445,10 +611,10 @@ export function AIAssistant() {
                     <p
                       style={{
                         fontFamily: 'Satoshi, system-ui, sans-serif',
-                        fontSize: '0.5rem',
+                        fontSize: '0.75rem',
                         letterSpacing: '0.14em',
                         textTransform: 'uppercase',
-                        color: 'rgba(255,255,255,0.2)',
+                        color: 'rgba(255,255,255,0.56)',
                         margin: 0,
                         marginTop: 2,
                       }}
@@ -460,6 +626,7 @@ export function AIAssistant() {
 
                 <button
                   onClick={close}
+                  data-sound="off"
                   style={{
                     width: 28,
                     height: 28,
@@ -468,7 +635,7 @@ export function AIAssistant() {
                     justifyContent: 'center',
                     border: '1px solid rgba(255,255,255,0.09)',
                     background: 'transparent',
-                    color: 'rgba(255,255,255,0.28)',
+                    color: 'rgba(255,255,255,0.56)',
                     cursor: 'pointer',
                     transition: 'color 0.2s, border-color 0.2s',
                   }}
@@ -515,14 +682,14 @@ export function AIAssistant() {
                           margin: 0,
                         }}
                       >
-                        Hello. I'm Carrington's AI assistant — I know his full engineering history, every project he's shipped, and what he's currently building.
+                        Hi, I&rsquo;m Carrington&rsquo;s assistant. I know his work well: what he&rsquo;s built, how he works, and whether he has room for a new project. Ask me anything.
                       </p>
                       <p
                         style={{
                           fontFamily: 'Satoshi, system-ui, sans-serif',
                           fontSize: '0.95rem',
                           lineHeight: 1.65,
-                          color: 'rgba(255,255,255,0.28)',
+                          color: 'rgba(255,255,255,0.56)',
                           margin: '0.6rem 0 0',
                         }}
                       >
@@ -573,15 +740,15 @@ export function AIAssistant() {
                                 <span
                                   style={{
                                     fontFamily: 'Satoshi, system-ui, sans-serif',
-                                    fontSize: '0.65rem',
+                                    fontSize: '0.75rem',
                                     letterSpacing: '0.03em',
-                                    color: 'rgba(255,255,255,0.42)',
+                                    color: 'rgba(255,255,255,0.56)',
                                     lineHeight: 1.4,
                                   }}
                                 >
                                   {s.label}
                                 </span>
-                                <ArrowUpRight size={9} style={{ color: 'rgba(255,255,255,0.2)', flexShrink: 0 }} />
+                                <ArrowUpRight size={9} style={{ color: 'rgba(255,255,255,0.56)', flexShrink: 0 }} />
                               </motion.button>
                             ))}
                           </AnimatePresence>
@@ -619,13 +786,15 @@ export function AIAssistant() {
                           background: 'rgba(255,255,255,0.02)',
                         }}
                       >
-                        <Sparkles size={9} style={{ color: 'rgba(255,255,255,0.35)' }} />
+                        <Sparkles size={9} style={{ color: 'rgba(255,255,255,0.56)' }} />
                       </div>
                     )}
 
                     <div
                       style={{
-                        maxWidth: '88%',
+                        maxWidth: msg.sketch ? '100%' : '88%',
+                        flex: msg.sketch ? 1 : undefined,
+                        minWidth: 0,
                         ...(msg.role === 'user'
                           ? {
                               background: 'rgba(255,255,255,0.06)',
@@ -639,7 +808,9 @@ export function AIAssistant() {
                           : {}),
                       }}
                     >
-                      {msg.role === 'assistant' ? (
+                      {msg.role === 'assistant' && msg.sketch ? (
+                        <SketchCard sketch={msg.sketch} />
+                      ) : msg.role === 'assistant' ? (
                         msg.content === '' ? (
                           <MessageOrb />
                         ) : (
@@ -663,6 +834,29 @@ export function AIAssistant() {
                   flexShrink: 0,
                 }}
               >
+                <div role="group" aria-label="Assistant mode" style={{ display: 'flex', marginBottom: '0.6rem', border: '1px solid rgba(255,255,255,0.09)' }}>
+                  {([['chat', 'Ask'], ['architect', 'Sketch my idea']] as const).map(([m, label]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      data-sound="off"
+                      aria-pressed={mode === m}
+                      onClick={() => switchMode(m)}
+                      style={{
+                        ...MONO,
+                        flex: 1,
+                        minHeight: 34,
+                        border: 0,
+                        cursor: 'pointer',
+                        background: mode === m ? '#fff' : 'transparent',
+                        color: mode === m ? '#0a0a0a' : 'rgba(255,255,255,0.5)',
+                        transition: 'background-color 0.2s, color 0.2s',
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <div
                   style={{
                     display: 'flex',
@@ -679,7 +873,9 @@ export function AIAssistant() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') send(input); }}
-                    placeholder="Ask about skills, projects, availability…"
+                    placeholder={mode === 'architect' ? 'Describe your product in a line, I will sketch the system' : 'Ask about skills, projects, availability…'}
+                    maxLength={mode === 'architect' ? 400 : 1200}
+                    aria-label={mode === 'architect' ? 'Describe your product idea' : 'Ask the assistant'}
                     disabled={streaming}
                     style={{
                       flex: 1,
@@ -731,7 +927,7 @@ export function AIAssistant() {
                 <p
                   style={{
                     fontFamily: 'Satoshi, system-ui, sans-serif',
-                    fontSize: '0.46rem',
+                    fontSize: '0.75rem',
                     letterSpacing: '0.16em',
                     textTransform: 'uppercase',
                     color: 'rgba(255,255,255,0.12)',

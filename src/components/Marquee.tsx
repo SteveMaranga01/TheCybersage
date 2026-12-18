@@ -23,17 +23,19 @@ const CLIENTS: { name: string; logo: string; scale?: number }[] = [
   { name: 'TQL', logo: '/logo/TQL LOGO 2-01.png' },
   { name: 'Circles of Life Healthcare', logo: '/logo/colhcs_logo_light.png' },
   { name: 'Terryon Fagan', logo: '/logo/terryonfagan.png' },
-  { name: 'Judy Golden Tiling', logo: '/logo/judygolden.png' },
   { name: 'The Black-E', logo: '/logo/theblacke.png' },
   { name: 'VER', logo: '/logo/ver.png' },
   { name: 'Wyns Collections', logo: '/logo/wynscollections.webp' },
+  { name: 'Winsko Serves', logo: '/logo/winsko-logo-reverse-600w.png' },
+  { name: 'Tuff', logo: '/logo/tuff.png' },
+  { name: 'Sage', logo: '/sage/sage_horiz1_white.png' },
 ];
 
 const MID = Math.ceil(CLIENTS.length / 2);
 const ROW_A = CLIENTS.slice(0, MID);
 const ROW_B = CLIENTS.slice(MID);
 
-/* Same GSAP infinite-tween technique as StudioMarquee.tsx's Row — proven in
+/* Same GSAP infinite-tween technique the old studio mosaic used — proven in
    this codebase already, and functionally equivalent to a hand-rolled rAF
    loop (GSAP's own ticker is rAF-driven and frame-rate independent), so
    there's no need for a second, different animation technique living
@@ -155,7 +157,7 @@ export function Marquee() {
     );
     observer.observe(section);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // Scrolling the page gives the rows a burst of speed via GSAP's own

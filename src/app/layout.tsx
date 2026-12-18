@@ -1,8 +1,23 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif } from 'next/font/google';
+import { Instrument_Serif, Space_Grotesk } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { headers } from 'next/headers';
 import './globals.css';
+import { FAQS } from '@/content/faq';
+import { SoundLayer } from '@/components/SoundLayer';
+import { CommandPalette } from '@/components/CommandPalette';
+import { PageTransitions } from '@/components/PageTransitions';
+import { Snowfall } from '@/components/festive/Snowfall';
+import { FestiveProvider } from '@/lib/festive';
+import { festiveState } from '@/lib/festiveDate';
+
+// The face for the small uppercase labels (BASE, STACK, STATUS, the nav cells, the sheet annotations). Variable, so the
+// weights are free; next/font self-hosts it and sizes a fallback to match, so labels do not jump when it arrives.
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  variable: '--font-grotesk',
+  display: 'swap',
+});
 
 const instrumentSerif = Instrument_Serif({
   subsets: ['latin'],
@@ -18,117 +33,15 @@ export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
 
   title: {
-    default:
-      'Abakwe Carrington — Software Engineer & Systems Architect (Lagos, Nigeria & Remote Worldwide)',
-    template: '%s | Abakwe Carrington — Infrastructure & Systems Architect',
+    default: 'Abakwe Carrington | Software Engineer & Systems Architect',
+    template: '%s | Abakwe Carrington',
   },
 
+  // About 150 characters: Google cuts descriptions off at roughly 155-160.
   description:
-    'Abakwe Carrington (Cybersage / Donrington) is a Software Engineer & Infrastructure Architect with 5+ years of experience designing high-availability distributed systems, cloud infrastructure (AWS, Docker, Kubernetes, Terraform), and Go & Django backends for global enterprises and startups worldwide.',
+    'Software engineer and systems architect in Lagos, Nigeria. 5+ years building cloud infrastructure and Go & Django backends for clients worldwide.',
 
-  keywords: [
-    // Brand / name
-    'Abakwe Carrington',
-    'Carrington Abakwe',
-    'Cybersage',
-    'cybersage.dev',
-    'Cybersage developer',
-    'Donrington',
-    // Nigeria / Lagos geo cluster
-    'software engineer in Nigeria',
-    'software engineer in Lagos',
-    'software engineer Lagos Nigeria',
-    'best software engineer in Nigeria',
-    'top software engineers in Nigeria',
-    'top software engineer in Lagos',
-    'Nigerian software engineer',
-    'software developer in Nigeria',
-    'software developer in Lagos',
-    'web developer in Lagos Nigeria',
-    'backend engineer in Nigeria',
-    'DevOps engineer in Nigeria',
-    'cloud architect in Nigeria',
-    'systems architect in Lagos',
-    'hire software engineer in Nigeria',
-    'hire developer in Lagos',
-    'freelance software engineer Nigeria',
-    'remote software engineer Nigeria',
-    'top developers in Africa',
-    'African software engineer',
-    // Global & Remote Intent
-    'hire remote systems architect',
-    'remote infrastructure architect for hire',
-    'freelance cloud architect US UK Europe',
-    'senior backend engineer remote worldwide',
-    'Golang systems developer contract',
-    'AWS DevOps consultant remote',
-    'senior software architect for hire',
-    'distributed systems engineer remote',
-    // Role
-    'Infrastructure Architect',
-    'Systems Architect',
-    'Solutions Architect',
-    'Cloud Architect',
-    'Platform Engineer',
-    'Backend Architect',
-    'DevOps Engineer',
-    'Site Reliability Engineer',
-    'Software Engineer',
-    'Full Stack Engineer',
-    'Backend Engineer',
-    'Go Developer',
-    'Golang Developer',
-    'Django Developer',
-    'Next.js Developer',
-    'Python Developer',
-    // Hire intent
-    'hire systems architect',
-    'hire cloud architect',
-    'hire infrastructure architect',
-    'hire platform engineer',
-    'hire backend architect',
-    'hire software engineer',
-    'freelance solutions architect',
-    'freelance software engineer',
-    'remote systems architect for hire',
-    'contract architect',
-    'available for hire',
-    // Tech stack
-    'AWS',
-    'Docker',
-    'Kubernetes',
-    'Terraform',
-    'Go',
-    'Django',
-    'PostgreSQL',
-    'Redis',
-    'Next.js',
-    'distributed systems',
-    'system design',
-    'infrastructure as code',
-    'REST API development',
-    'Microservices',
-    'CI/CD',
-    'high availability architecture',
-    // Portfolio / reach
-    'Systems Architect portfolio',
-    'Cloud Architect portfolio',
-    'Software Engineer portfolio',
-    'remote developer worldwide',
-    'enterprise web development',
-    'scalable web applications',
-    'production-grade web systems',
-    'high-performance web apps',
-    // Niche specialisations
-    'AI engineer',
-    'computer vision developer',
-    'embedded systems developer',
-    'WebRTC developer',
-    'real-time systems engineer',
-    'HIPAA compliant development',
-    'AI surveillance system',
-    'regulated industries software',
-  ],
+  // No <meta name="keywords">: Google ignores it, and a 60-term list reads as stuffing.
 
   authors: [{ name: 'Abakwe Carrington', url: BASE_URL }],
   creator: 'Abakwe Carrington',
@@ -154,14 +67,19 @@ export const metadata: Metadata = {
     title:
       'Abakwe Carrington — Software Engineer & Systems Architect',
     description:
-      'Software engineer & Infrastructure Architect in Lagos, Nigeria operating globally. 5+ years architecting distributed, production-grade systems. AWS · Docker · Go · Django · PostgreSQL · Redis. Available for hire worldwide.',
+      'Software engineer and systems architect in Lagos, Nigeria. AWS, Docker, Go, Django and PostgreSQL for clients worldwide.',
     locale: 'en_US',
     images: [
       {
-        url: `${BASE_URL}/cybersage_og.png`,
+        // WhatsApp and LinkedIn both read og:image (there's no separate
+        // "whatsapp:image"/"linkedin:image" tag) — this is the one that
+        // shows in link previews on both. X/Twitter reads its own
+        // twitter:image tag instead (set separately below), so it isn't
+        // affected by this file.
+        url: `${BASE_URL}/sage/cybersage_og_whatsapp.png`,
         width: 1200,
         height: 630,
-        alt: 'Abakwe Carrington — Software Engineer & Systems Architect',
+        alt: 'Cybersage — Abakwe Carrington, Software Engineer & Systems Architect',
         type: 'image/png',
       },
       {
@@ -181,8 +99,8 @@ export const metadata: Metadata = {
     title:
       'Abakwe Carrington — Software Engineer & Systems Architect',
     description:
-      'Software engineer & Infrastructure Architect. 5+ years architecting production-grade distributed systems. AWS · Docker · Go · Django · PostgreSQL. Available worldwide.',
-    images: [`${BASE_URL}/cybersage_og.png`],
+      'Software engineer and systems architect in Lagos, Nigeria. AWS, Docker, Go, Django and PostgreSQL for clients worldwide.',
+    images: [`${BASE_URL}/sage/cybersage_og_whatsapp.png`],
   },
 
   robots: {
@@ -274,7 +192,7 @@ const personSchema = {
   jobTitle: ['Infrastructure & Systems Architect', 'Software Engineer', 'Senior Backend Engineer'],
   description:
     'Abakwe Carrington is a software engineer and Infrastructure & Systems Architect based in Lagos, Nigeria, with 5+ years of experience designing distributed, production-grade platforms — cloud infrastructure, DevOps pipelines, and resilient backends on AWS, Docker, Go, Django, and PostgreSQL — for clients worldwide.',
-  email: 'abakwecarrington@gmail.com',
+  email: 'hello@cybersage.dev',
   nationality: { '@type': 'Country', name: 'Nigeria' },
   address: {
     '@type': 'PostalAddress',
@@ -334,8 +252,15 @@ const personSchema = {
       address: { '@type': 'PostalAddress', addressLocality: 'Lagos', addressCountry: 'NG' },
     },
     { '@type': 'EducationalOrganization', name: 'IBT Learning' },
+    { '@type': 'EducationalOrganization', name: 'TS Academy' },
   ],
   hasCredential: [
+    {
+      '@type': 'EducationalOccupationalCredential',
+      name: 'Software Development',
+      credentialCategory: 'certificate',
+      recognizedBy: { '@type': 'EducationalOrganization', name: 'TS Academy' },
+    },
     {
       '@type': 'EducationalOccupationalCredential',
       name: 'Web Application Development',
@@ -404,7 +329,7 @@ const personSchema = {
   ],
   contactPoint: {
     '@type': 'ContactPoint',
-    email: 'abakwecarrington@gmail.com',
+    email: 'hello@cybersage.dev',
     contactType: 'professional inquiry',
     availableLanguage: 'English',
     areaServed: 'Worldwide',
@@ -445,7 +370,7 @@ const orgSchema = {
     'Software Engineering', 'Systems Architecture', 'Cloud Infrastructure',
     'DevOps', 'Distributed Systems', 'Backend Engineering',
   ],
-  email: 'abakwecarrington@gmail.com',
+  email: 'hello@cybersage.dev',
   sameAs: [
     'https://github.com/Donrington',
     'https://www.linkedin.com/in/carrington-abakwe-b0b0a0217',
@@ -496,48 +421,11 @@ const profilePageSchema = {
 const faqSchema = {
   '@type': 'FAQPage',
   '@id': `${BASE_URL}/#faq`,
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: 'Who is Abakwe Carrington?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Abakwe Carrington (also known as Cybersage or Donrington) is an Infrastructure & Systems Architect and Senior Software Engineer based in Lagos, Nigeria. He has over 5 years of commercial experience designing distributed cloud infrastructure, microservices, Go and Django backends, and high-performance web applications for clients worldwide.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'What services does Abakwe Carrington / Cybersage offer?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Abakwe Carrington offers four core services: 1) Systems Architecture & Design, 2) Cloud Infrastructure & DevOps (AWS, Docker, IaC), 3) Distributed Backend & API Engineering (Go, Django, PostgreSQL, Redis), and 4) Full Stack Web Engineering (Next.js, TypeScript, React).',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'Does Abakwe Carrington work with international clients remotely?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Yes. Abakwe Carrington works remotely with companies, startups, and enterprises worldwide across the United States, United Kingdom, Canada, Australia, Europe, and Africa.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'What is Wytnest?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Wytnest is a video and written testimonial platform built by Abakwe Carrington. It isolates embeddable video widgets using Shadow DOM technology to avoid style contamination and automatically converts video testimonials into searchable text transcripts.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'How can I hire or contact Abakwe Carrington?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'You can contact Abakwe Carrington directly via email at abakwecarrington@gmail.com or submit a message through his official portfolio website at https://cybersage.dev.',
-      },
-    },
-  ],
+  mainEntity: FAQS.map((f) => ({
+    '@type': 'Question',
+    name: f.question,
+    acceptedAnswer: { '@type': 'Answer', text: f.answer },
+  })),
 };
 
 const projectItemListSchema = {
@@ -610,11 +498,15 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get('x-nonce') ?? undefined;
+  const festive = festiveState(new Date(), requestHeaders.get('x-search') ?? '');
 
   return (
-    <html lang="en" className={instrumentSerif.variable} suppressHydrationWarning>
+    <html lang="en" className={`${instrumentSerif.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
       <head>
+        {/* Hero h1 face: fetched with the HTML, not after the CSS (LCP). */}
+        <link rel="preload" href="/fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Machine Readable Profile" />
         <script
           type="application/ld+json"
@@ -624,7 +516,13 @@ export default async function RootLayout({
         />
       </head>
       <body className="antialiased">
-        {children}
+        {/* Without JavaScript the full-screen loader can never lift: hide it so the page reads. */}
+        <noscript><style>{'[role="status"][aria-label="Loading"]{display:none!important}'}</style></noscript>
+        <SoundLayer />
+        <FestiveProvider on={festive.on}>{children}</FestiveProvider>
+        <CommandPalette />
+        <PageTransitions />
+        <Snowfall />
         <Analytics />
       </body>
     </html>
